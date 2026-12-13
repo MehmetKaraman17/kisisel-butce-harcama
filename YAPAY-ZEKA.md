@@ -7,7 +7,7 @@ oldunuz.
 
 İyi bir kayıt kısa ve dürüsttür. "Hepsini yapay zekâ yazdı, çalıştı" bir
 kayıt değildir; "testim kırıldı, nedeni şuydu, şöyle düzelttim" bir
-kayıttır. **Reddettiğiniz ya da düzelttiğiniz öneriler, kabul ettiklerinizden
+kayda örnektir. **Reddettiğiniz ya da düzelttiğiniz öneriler, kabul ettiklerinizden
 daha değerlidir.**
 
 Her önemli adımda (yeni bir servis, bir hata, bir tasarım kararı) tabloya
@@ -15,7 +15,11 @@ bir satır ekleyin. Commit'lerinizle aynı gün yazın; sonradan hatırlamak zor
 
 | Tarih | Araç | Ne istedim | Ne aldım | Ne yaptım: kabul / düzelttim / reddettim, neden | Nasıl doğruladım |
 | ----- | ---- | ---------- | -------- | ----------------------------------------------- | ---------------- |
-| <gg.aa> | <araç adı> | <kısa özet> | <kısa özet> | <kısa açıklama> | <test, çalıştırma, belge> |
+| 13.12 | Antigravity | Yanlışlıkla `ConsoleApp11` yüklenen repoya resmi SD329 şablonunu geri kurmak | Yeni temiz `main` dalı açılıp şablonun 4 projesi geri yüklendi | Kabul ettim; mevcut `master` dalını bozmadan temiz `main` dalı üzerinden ilerledik | `dotnet test` ile 5/5 şablon testi geçti, 0 uyarı |
+| 13.12 | Antigravity | Kişisel bütçe alanı için kayıt ve katman tasarımı | İlk taslaktaki `enum Kategori` yerine `IDepo<Kategori>` ile saklanan `record Kategori` ve `record Islem` önerildi | İlk `ConsoleApp11` denememdeki sabit `enum` yaklaşımını değiştirip `record` yapısını kabul ettim; böylece her kategoriye dinamik aylık limit tanımlanabildi ve `IDepo<T>` iki farklı tiple anlamlı biçimde kullanıldı | `Cekirdek` projesi 0 uyarıyla derlendi |
+| 13.12 | Antigravity | İş kuralları, bütçe limiti olayı, desen eşleme ve LINQ rapor servislerinin yazılması | `ButceKurallari`, `KategoriServisi`, `ButceServisi`, `RaporServisi` sınıfları üretildi | Kabul ettim; gelir kategorisine limit tanımlanamaması, işlemi olan kategorinin silinememesi ve ayar doğrulamalarının koruma cümlesiyle yapılması kurallarını netleştirdik | `dotnet build` ile 0 uyarı, `dotnet test` ile doğrulandı |
+| 13.12 | Antigravity | Konsol menüsü, DI kayıtları ve `appsettings.json` entegrasyonu | `Program.cs`, `Menu.cs` ve `appsettings.json` oluşturuldu; ilk sürümde `Console.InputEncoding = Encoding.UTF8` eklendi | Düzelttim: `InputEncoding` değişikliği Windows'ta girdi yönlendirmesinde sorun çıkardığı için kaldırdım, yalnızca `OutputEncoding` için BOM'suz `UTF8Encoding(false)` kullandım | Konsol uygulamasını örnek girdilerle uçtan uca çalıştırıp çıktı ve JSON kayıtlarını inceledim |
+| 13.12 | Antigravity | Servisler, sınır değerler, olay tetiklenmesi ve LINQ raporları için xUnit birim testleri | `SahteDepo<T>`, `KategoriServisiTestleri`, `ButceServisiTestleri`, `RaporServisiTestleri` yazıldı | Kabul ettim; dosya sistemine dokunmayan `SahteDepo<T>` ile boş depo, sınır yüzdeleri (%50, %80, %100), geçersiz girdiler ve `CancellationToken` iptali sınandı | `dotnet test` ile 52/52 test durumu geçti (0 uyarı, 0 hata) |
 
 ## Değişiklik isteği
 
