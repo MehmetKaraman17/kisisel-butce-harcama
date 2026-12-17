@@ -187,6 +187,60 @@ public sealed class ButceServisiTestleri
     }
 
     [Fact]
+    public async Task Var_olan_islem_guncellenir()
+    {
+        var eskiTarih = new DateTime(2026, 12, 5);
+        var mevcut = new Islem(1, GidaKategorisi.Id, IslemTuru.Gider, 250m, eskiTarih, "Market");
+        var servis = ServisKur(islemler: [mevcut]);
+
+        var sonuc = await servis.IslemGuncelleAsync(1, 400m, "Haftalık market");
+
+        var basarili = Assert.IsType<Basarili<Islem>>(sonuc);
+        Assert.Equal(400m, basarili.Deger.Tutar);
+        Assert.Equal("Haftalık market", basarili.Deger.Aciklama);
+        Assert.Equal(eskiTarih, basarili.Deger.Tarih);
+    }
+
+    [Fact]
+    public async Task Olmayan_islem_guncellenirse_hatali_sonuc_doner()
+    {
+        var servis = ServisKur();
+
+        var sonuc = await servis.IslemGuncelleAsync(99, 200m, "Deneme");
+
+        Assert.IsType<Hatali<Islem>>(sonuc);
+    }
+
+    [Fact]
+    public async Task Islem_guncellemede_gecersiz_tutar_veya_bos_aciklama_hatali_doner()
+    {
+        var mevcut = new Islem(1, GidaKategorisi.Id, IslemTuru.Gider, 250m, new DateTime(2026, 12, 5), "Market");
+        var servis = ServisKur(islemler: [mevcut]);
+
+        var gecersizTutar = await servis.IslemGuncelleAsync(1, 0m, "Market");
+        var bosAciklama = await servis.IslemGuncelleAsync(1, 300m, "   ");
+
+        Assert.IsType<Hatali<Islem>>(gecersizTutar);
+        Assert.IsType<Hatali<Islem>>(bosAciklama);
+    }
+
+    [Fact]
+    public async Task Gider_guncelleme_limiti_asarsa_limit_uyarisi_olayi_tetiklenir()
+    {
+        var mevcut = new Islem(1, GidaKategorisi.Id, IslemTuru.Gider, 300m, new DateTime(2026, 12, 10), "Market");
+        var servis = ServisKur(islemler: [mevcut]);
+        LimitUyariOlayi? alinanOlay = null;
+        servis.LimitUyarisiTetiklendi += (_, olay) => alinanOlay = olay;
+
+        var sonuc = await servis.IslemGuncelleAsync(1, 1_100m, "Büyük market alışverişi");
+
+        Assert.IsType<Basarili<Islem>>(sonuc);
+        Assert.NotNull(alinanOlay);
+        Assert.Equal(ButceDurumu.Asildi, alinanOlay.Durum);
+        Assert.Equal(1_100m, alinanOlay.ToplamHarcama);
+    }
+
+    [Fact]
     public async Task Iptal_edilen_token_ile_cagri_iptal_hatasi_firlatir()
     {
         var servis = ServisKur();

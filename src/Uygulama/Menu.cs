@@ -57,6 +57,7 @@ public sealed class Menu
                 Console.WriteLine("6) Aylık bakiye özeti");
                 Console.WriteLine("7) Kategori bazlı harcama ve limit raporu");
                 Console.WriteLine("8) Ayın en yüksek harcamaları");
+                Console.WriteLine("9) İşlem güncelle");
                 Console.WriteLine("0) Çıkış");
                 Console.Write("Seçiminiz: ");
 
@@ -91,6 +92,9 @@ public sealed class Menu
                         break;
                     case "8":
                         await EnYuksekHarcamalariYazdirAsync(iptal);
+                        break;
+                    case "9":
+                        await IslemGuncelleAsync(iptal);
                         break;
                     default:
                         Console.WriteLine("Geçersiz seçim.");
@@ -232,6 +236,53 @@ public sealed class Menu
         {
             Basarili<Islem>(var silinen) => $"İşlem silindi: #{silinen.Id} ({silinen.Aciklama} - {TutarBicimle(silinen.Tutar)})",
             Hatali<Islem>(var neden) => $"Silinemedi: {neden}",
+            _ => "Beklenmeyen sonuç.",
+        });
+    }
+
+    private async Task IslemGuncelleAsync(CancellationToken iptal)
+    {
+        Console.Write("Güncellenecek işlem ID: ");
+        if (!int.TryParse(Console.ReadLine(), NumberStyles.Integer, TurkceKultur, out int islemId))
+        {
+            Console.WriteLine("Geçersiz işlem numarası.");
+            return;
+        }
+
+        Console.Write($"Yeni tutar ({_ayarlar.ParaBirimi}): ");
+        if (!decimal.TryParse(Console.ReadLine(), NumberStyles.Number, TurkceKultur, out decimal yeniTutar))
+        {
+            Console.WriteLine("Geçersiz tutar.");
+            return;
+        }
+
+        Console.Write("Yeni açıklama: ");
+        string yeniAciklama = Console.ReadLine() ?? string.Empty;
+
+        Console.Write("Yeni tarih (gg.aa.yyyy, değiştirmemek için boş bırakın): ");
+        string? tarihGirdisi = Console.ReadLine();
+        DateTime? yeniTarih = null;
+        if (!string.IsNullOrWhiteSpace(tarihGirdisi))
+        {
+            if (!DateTime.TryParseExact(
+                    tarihGirdisi.Trim(),
+                    "dd.MM.yyyy",
+                    TurkceKultur,
+                    DateTimeStyles.None,
+                    out DateTime ayrilanTarih))
+            {
+                Console.WriteLine("Geçersiz tarih biçimi. Örnek: 17.12.2026");
+                return;
+            }
+
+            yeniTarih = ayrilanTarih;
+        }
+
+        var sonuc = await _butce.IslemGuncelleAsync(islemId, yeniTutar, yeniAciklama, yeniTarih, iptal);
+        Console.WriteLine(sonuc switch
+        {
+            Basarili<Islem>(var guncel) => $"İşlem güncellendi: #{guncel.Id} · {TutarBicimle(guncel.Tutar)} · {guncel.Aciklama}",
+            Hatali<Islem>(var neden) => $"Güncellenemedi: {neden}",
             _ => "Beklenmeyen sonuç.",
         });
     }

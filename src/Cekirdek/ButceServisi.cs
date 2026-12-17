@@ -58,20 +58,9 @@ public sealed class ButceServisi
         DateTime? tarih = null,
         CancellationToken iptal = default)
     {
-        if (tutar <= 0m)
+        if (TutarVeAciklamaDogrula(tutar, aciklama) is string hata)
         {
-            return new Hatali<Islem>("İşlem tutarı sıfırdan büyük olmalıdır.");
-        }
-
-        if (tutar > _ayarlar.TekIslemAzamiTutari)
-        {
-            return new Hatali<Islem>(
-                $"Tek seferde en fazla {_ayarlar.TekIslemAzamiTutari:N2} {_ayarlar.ParaBirimi} tutarında işlem eklenebilir.");
-        }
-
-        if (string.IsNullOrWhiteSpace(aciklama))
-        {
-            return new Hatali<Islem>("Açıklama boş bırakılamaz.");
+            return new Hatali<Islem>(hata);
         }
 
         var kategoriler = await _kategoriDepo.OkuAsync(iptal);
@@ -105,44 +94,118 @@ public sealed class ButceServisi
 
         if (yeniIslem.Tur == IslemTuru.Gider && kategori.AylikLimit > 0m)
         {
-            decimal aylikToplam = islemler
-                .Where(i => i.KategoriId == kategori.Id
-                            && i.Tur == IslemTuru.Gider
-                            && i.Tarih.Year == islemTarihi.Year
-                            && i.Tarih.Month == islemTarihi.Month)
-                .Sum(i => i.Tutar);
-
-            var durum = ButceKurallari.LimitDurumuHesapla(
-                aylikToplam,
-                kategori.AylikLimit,
-                _ayarlar.UyariEsigiYuzdesi);
-
-            if (durum is ButceDurumu.Uyari or ButceDurumu.Asildi)
-            {
-                decimal yuzde = Math.Round((aylikToplam / kategori.AylikLimit) * 100m, 1);
-                var olay = new LimitUyariOlayi(
-                    kategori,
-                    islemTarihi.Year,
-                    islemTarihi.Month,
-                    aylikToplam,
-                    kategori.AylikLimit,
-                    yuzde,
-                    durum);
-
-                _gunluk.LogWarning(
-                    "Bütçe limiti uyarısı: {Kategori} ({Yil}-{Ay}) %{Yuzde} ({Toplam}/{Limit})",
-                    kategori.Ad,
-                    olay.Yil,
-                    olay.Ay,
-                    olay.KullanimYuzdesi,
-                    olay.ToplamHarcama,
-                    olay.Limit);
-
-                LimitUyarisiTetiklendi?.Invoke(this, olay);
-            }
+            LimitKontroluYap(islemler, kategori, islemTarihi);
         }
 
         return new Basarili<Islem>(yeniIslem);
+    }
+
+    public async Task<Sonuc<Islem>> IslemGuncelleAsync(
+        int islemId,
+        decimal yeniTutar,
+        string yeniAciklama,
+        DateTime? yeniTarih = null,
+        CancellationToken iptal = default)
+    {
+        if (TutarVeAciklamaDogrula(yeniTutar, yeniAciklama) is string hata)
+        {
+            return new Hatali<Islem>(hata);
+        }
+
+        var islemler = (await _islemDepo.OkuAsync(iptal)).ToList();
+        int indeks = islemler.FindIndex(i => i.Id == islemId);
+        if (indeks < 0)
+        {
+            return new Hatali<Islem>($"{islemId} numaralı işlem bulunamadı.");
+        }
+
+        var eski = islemler[indeks];
+        var guncel = eski with
+        {
+            Tutar = yeniTutar,
+            Aciklama = yeniAciklama.Trim(),
+            Tarih = yeniTarih ?? eski.Tarih,
+        };
+
+        islemler[indeks] = guncel;
+        await _islemDepo.YazAsync(islemler, iptal);
+
+        _gunluk.LogInformation(
+            "İşlem güncellendi: ID={Id}, EskiTutar={EskiTutar}, YeniTutar={YeniTutar}",
+            guncel.Id,
+            eski.Tutar,
+            guncel.Tutar);
+
+        if (guncel.Tur == IslemTuru.Gider)
+        {
+            var kategoriler = await _kategoriDepo.OkuAsync(iptal);
+            var kategori = kategoriler.FirstOrDefault(k => k.Id == guncel.KategoriId);
+            if (kategori is not null && kategori.AylikLimit > 0m)
+            {
+                LimitKontroluYap(islemler, kategori, guncel.Tarih);
+            }
+        }
+
+        return new Basarili<Islem>(guncel);
+    }
+
+    private string? TutarVeAciklamaDogrula(decimal tutar, string aciklama)
+    {
+        if (tutar <= 0m)
+        {
+            return "İşlem tutarı sıfırdan büyük olmalıdır.";
+        }
+
+        if (tutar > _ayarlar.TekIslemAzamiTutari)
+        {
+            return $"Tek seferde en fazla {_ayarlar.TekIslemAzamiTutari:N2} {_ayarlar.ParaBirimi} tutarında işlem eklenebilir.";
+        }
+
+        if (string.IsNullOrWhiteSpace(aciklama))
+        {
+            return "Açıklama boş bırakılamaz.";
+        }
+
+        return null;
+    }
+
+    private void LimitKontroluYap(List<Islem> islemler, Kategori kategori, DateTime islemTarihi)
+    {
+        decimal aylikToplam = islemler
+            .Where(i => i.KategoriId == kategori.Id
+                        && i.Tur == IslemTuru.Gider
+                        && i.Tarih.Year == islemTarihi.Year
+                        && i.Tarih.Month == islemTarihi.Month)
+            .Sum(i => i.Tutar);
+
+        var durum = ButceKurallari.LimitDurumuHesapla(
+            aylikToplam,
+            kategori.AylikLimit,
+            _ayarlar.UyariEsigiYuzdesi);
+
+        if (durum is ButceDurumu.Uyari or ButceDurumu.Asildi)
+        {
+            decimal yuzde = Math.Round((aylikToplam / kategori.AylikLimit) * 100m, 1);
+            var olay = new LimitUyariOlayi(
+                kategori,
+                islemTarihi.Year,
+                islemTarihi.Month,
+                aylikToplam,
+                kategori.AylikLimit,
+                yuzde,
+                durum);
+
+            _gunluk.LogWarning(
+                "Bütçe limiti uyarısı: {Kategori} ({Yil}-{Ay}) %{Yuzde} ({Toplam}/{Limit})",
+                kategori.Ad,
+                olay.Yil,
+                olay.Ay,
+                olay.KullanimYuzdesi,
+                olay.ToplamHarcama,
+                olay.Limit);
+
+            LimitUyarisiTetiklendi?.Invoke(this, olay);
+        }
     }
 
     public async Task<Sonuc<Islem>> IslemSilAsync(int islemId, CancellationToken iptal = default)
