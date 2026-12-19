@@ -9,6 +9,7 @@ public sealed class ButceServisi
     private readonly IDepo<Kategori> _kategoriDepo;
     private readonly ButceAyarlari _ayarlar;
     private readonly ILogger<ButceServisi> _gunluk;
+    private readonly ILimitUyariKuyrugu? _uyariKuyrugu;
 
     public event EventHandler<LimitUyariOlayi>? LimitUyarisiTetiklendi;
 
@@ -16,7 +17,8 @@ public sealed class ButceServisi
         IDepo<Islem> islemDepo,
         IDepo<Kategori> kategoriDepo,
         IOptions<ButceAyarlari> ayarlar,
-        ILogger<ButceServisi> gunluk)
+        ILogger<ButceServisi> gunluk,
+        ILimitUyariKuyrugu? uyariKuyrugu = null)
     {
         ArgumentNullException.ThrowIfNull(islemDepo);
         ArgumentNullException.ThrowIfNull(kategoriDepo);
@@ -49,6 +51,7 @@ public sealed class ButceServisi
         _kategoriDepo = kategoriDepo;
         _ayarlar = deger;
         _gunluk = gunluk;
+        _uyariKuyrugu = uyariKuyrugu;
     }
 
     public async Task<Sonuc<Islem>> IslemEkleAsync(
@@ -94,7 +97,7 @@ public sealed class ButceServisi
 
         if (yeniIslem.Tur == IslemTuru.Gider && kategori.AylikLimit > 0m)
         {
-            LimitKontroluYap(islemler, kategori, islemTarihi);
+            await LimitKontroluYapAsync(islemler, kategori, islemTarihi, iptal);
         }
 
         return new Basarili<Islem>(yeniIslem);
@@ -142,7 +145,7 @@ public sealed class ButceServisi
             var kategori = kategoriler.FirstOrDefault(k => k.Id == guncel.KategoriId);
             if (kategori is not null && kategori.AylikLimit > 0m)
             {
-                LimitKontroluYap(islemler, kategori, guncel.Tarih);
+                await LimitKontroluYapAsync(islemler, kategori, guncel.Tarih, iptal);
             }
         }
 
@@ -169,7 +172,11 @@ public sealed class ButceServisi
         return null;
     }
 
-    private void LimitKontroluYap(List<Islem> islemler, Kategori kategori, DateTime islemTarihi)
+    private async Task LimitKontroluYapAsync(
+        List<Islem> islemler,
+        Kategori kategori,
+        DateTime islemTarihi,
+        CancellationToken iptal)
     {
         decimal aylikToplam = islemler
             .Where(i => i.KategoriId == kategori.Id
@@ -205,6 +212,11 @@ public sealed class ButceServisi
                 olay.Limit);
 
             LimitUyarisiTetiklendi?.Invoke(this, olay);
+
+            if (_uyariKuyrugu is not null)
+            {
+                await _uyariKuyrugu.KuyrugaEkleAsync(olay, iptal);
+            }
         }
     }
 

@@ -13,6 +13,7 @@ public sealed class Menu
     private readonly KategoriServisi _kategoriler;
     private readonly ButceServisi _butce;
     private readonly RaporServisi _raporlar;
+    private readonly ILimitUyariGecmisi _uyariGecmisi;
     private readonly ButceAyarlari _ayarlar;
     private readonly ILogger<Menu> _gunluk;
 
@@ -20,18 +21,21 @@ public sealed class Menu
         KategoriServisi kategoriler,
         ButceServisi butce,
         RaporServisi raporlar,
+        ILimitUyariGecmisi uyariGecmisi,
         IOptions<ButceAyarlari> ayarlar,
         ILogger<Menu> gunluk)
     {
         ArgumentNullException.ThrowIfNull(kategoriler);
         ArgumentNullException.ThrowIfNull(butce);
         ArgumentNullException.ThrowIfNull(raporlar);
+        ArgumentNullException.ThrowIfNull(uyariGecmisi);
         ArgumentNullException.ThrowIfNull(ayarlar);
         ArgumentNullException.ThrowIfNull(gunluk);
 
         _kategoriler = kategoriler;
         _butce = butce;
         _raporlar = raporlar;
+        _uyariGecmisi = uyariGecmisi;
         _ayarlar = ayarlar.Value;
         _gunluk = gunluk;
     }
@@ -58,6 +62,7 @@ public sealed class Menu
                 Console.WriteLine("7) Kategori bazlı harcama ve limit raporu");
                 Console.WriteLine("8) Ayın en yüksek harcamaları");
                 Console.WriteLine("9) İşlem güncelle");
+                Console.WriteLine("10) Limit uyarı geçmişini görüntüle");
                 Console.WriteLine("0) Çıkış");
                 Console.Write("Seçiminiz: ");
 
@@ -95,6 +100,9 @@ public sealed class Menu
                         break;
                     case "9":
                         await IslemGuncelleAsync(iptal);
+                        break;
+                    case "10":
+                        await UyariGecmisiniYazdirAsync(iptal);
                         break;
                     default:
                         Console.WriteLine("Geçersiz seçim.");
@@ -285,6 +293,22 @@ public sealed class Menu
             Hatali<Islem>(var neden) => $"Güncellenemedi: {neden}",
             _ => "Beklenmeyen sonuç.",
         });
+    }
+
+    private async Task UyariGecmisiniYazdirAsync(CancellationToken iptal)
+    {
+        var kayitlar = await _uyariGecmisi.OkuAsync(iptal);
+        Console.WriteLine("\n--- LİMİT UYARI GEÇMİŞİ ---");
+        if (kayitlar.Count == 0)
+        {
+            Console.WriteLine("Henüz kaydedilmiş limit uyarısı yok.");
+            return;
+        }
+
+        foreach (string satir in kayitlar)
+        {
+            Console.WriteLine(satir);
+        }
     }
 
     private async Task KategorileriYonetAsync(CancellationToken iptal)

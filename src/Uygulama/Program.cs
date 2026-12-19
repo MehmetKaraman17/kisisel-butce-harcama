@@ -27,6 +27,12 @@ builder.Services.Configure<DepoAyarlari>(builder.Configuration.GetSection("Depo"
 builder.Services.Configure<ButceAyarlari>(builder.Configuration.GetSection("Butce"));
 builder.Services.AddSingleton(typeof(IDepo<>), typeof(JsonDepo<>));
 
+builder.Services.AddSingleton<LimitUyariKanali>();
+builder.Services.AddSingleton<ILimitUyariKuyrugu>(sp => sp.GetRequiredService<LimitUyariKanali>());
+builder.Services.AddSingleton<LimitUyariIsleyici>();
+builder.Services.AddSingleton<ILimitUyariGecmisi>(sp => sp.GetRequiredService<LimitUyariIsleyici>());
+builder.Services.AddHostedService<LimitUyariArkaPlanHizmeti>();
+
 builder.Services.AddSingleton<KategoriServisi>();
 builder.Services.AddSingleton<ButceServisi>();
 builder.Services.AddSingleton<RaporServisi>();
@@ -41,4 +47,12 @@ Console.CancelKeyPress += (_, e) =>
     iptal.Cancel();
 };
 
-await host.Services.GetRequiredService<Menu>().CalistirAsync(iptal.Token);
+await host.StartAsync(iptal.Token);
+try
+{
+    await host.Services.GetRequiredService<Menu>().CalistirAsync(iptal.Token);
+}
+finally
+{
+    await host.StopAsync();
+}

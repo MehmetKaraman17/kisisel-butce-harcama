@@ -93,14 +93,25 @@ Kaç harcama gösterilsin (varsayılan 5): 3
 
 | Proje | Sorumluluk |
 | ----- | ---------- |
-| `src/Cekirdek` | Alan kayıtları (`Kategori`, `Islem`, rapor ve olay kayıtları), iş kuralları (`ButceKurallari`), servisler (`KategoriServisi`, `ButceServisi`, `RaporServisi`), `IDepo<T>`, `Sonuc<T>` ve `ButceAyarlari` |
-| `src/Altyapi` | `IDepo<T>` için JSON dosya deposu (`JsonDepo<T>`) ve `DepoAyarlari` |
-| `src/Uygulama` | Generic Host, bağımlılık enjeksiyonu kayıtları (`Program.cs`), konsol menüsü (`Menu.cs`), `appsettings.json` |
-| `tests/Testler` | Bellek içi sahte depo (`SahteDepo<T>`) ile xUnit birim testleri |
+| `src/Cekirdek` | Alan kayıtları (`Kategori`, `Islem`, rapor ve olay kayıtları), iş kuralları (`ButceKurallari`), servisler (`KategoriServisi`, `ButceServisi`, `RaporServisi`), `IDepo<T>`, `Sonuc<T>`, `ButceAyarlari` ve uyarı kuyruğu/geçmişi arayüzleri (`ILimitUyariKuyrugu`, `ILimitUyariGecmisi`) |
+| `src/Altyapi` | `IDepo<T>` için JSON dosya deposu (`JsonDepo<T>`), `DepoAyarlari` ve `Channel<LimitUyariOlayi>` tabanlı arka plan uyarı kanalı/işleyicisi (`LimitUyariKanali`, `LimitUyariIsleyici`) |
+| `src/Uygulama` | Generic Host, bağımlılık enjeksiyonu kayıtları (`Program.cs`), arka plan hizmeti (`LimitUyariArkaPlanHizmeti`), konsol menüsü (`Menu.cs`), `appsettings.json` |
+| `tests/Testler` | Bellek içi sahte depo (`SahteDepo<T>`) ve `Channel<T>` arka plan işleyicisi için xUnit birim testleri |
 
 İş mantığı tamamen `Cekirdek` katmanında toplanmıştır. `KategoriServisi` gelir ve gider kategorilerini (`IDepo<Kategori>`) ve aylık limitlerini yönetir; `ButceServisi` işlemleri (`IDepo<Islem>`) kaydeder, yapılandırmadaki (`appsettings.json`) azami işlem tutarı ve uyarı eşiği kurallarını uygular ve aylık limit eşiğine ulaşıldığında ya da aşıldığında `LimitUyarisiTetiklendi` olayını yayımlar. `RaporServisi` ise LINQ ile kategori bazlı gruplama, tarih/tür/kategori filtreleme, en yüksek harcamalar ve aylık bakiye özetini üretir. `ButceKurallari` sınıfındaki `switch` ifadeleri ilişkisel ve özellik desenleriyle bütçe durumunu ve işlem etiketini sınıflandırır.
 
 Hata yönetiminde üç durum birbirinden ayrılmıştır: programcı hataları ve geçersiz servis/rapor parametreleri için koruma cümleleri (`ArgumentNullException`, `ArgumentOutOfRangeException`, `ArgumentException`), tanımsız enum durumları için `InvalidOperationException`, kullanıcının olağan iş kuralı ihlalleri için ise `Sonuc<T>` (`Basarili<T>` / `Hatali<T>`) döndürülür. Konsoldan alınan metin girdileri `TryParse` kalıbıyla ayrıştırılır.
+
+## Artı puan
+
+**12. hafta · Eşzamanlılık (`Channel<T>` ile arka plan bildirimi):**
+
+Bir gider eklendiğinde veya güncellendiğinde kategori aylık limiti uyarı eşiğine (%80) ulaşırsa ya da aşılırsa, `ButceServisi` konsol akışını bekletmeden uyarıyı sınırlı bir `Channel<LimitUyariOlayi>` kuyruğuna gönderir. Uygulama yaşam döngüsüne bağlı çalışan `BackgroundService`, kuyruktaki uyarıları arka planda sırayla okuyup `veri/limit-uyarilari.log` dosyasına tarih-saatle kaydeder ve uygulama kapanırken kuyruktaki bekleyen uyarıları tamamlayarak temiz biçimde durur. Kullanıcı kaydettiği uyarı geçmişini menüdeki `10) Limit uyarı geçmişini görüntüle` seçeneğinden okuyabilir.
+
+- **Kuyruk ve geçmiş soyutlamaları:** `src/Cekirdek/ILimitUyariKuyrugu.cs`, `src/Cekirdek/ButceServisi.cs`
+- **`Channel<T>` ve arka plan dosya işleyici:** `src/Altyapi/LimitUyariKanali.cs`, `src/Altyapi/LimitUyariIsleyici.cs`
+- **Barındırılan arka plan hizmeti ve DI kaydı:** `src/Uygulama/LimitUyariArkaPlanHizmeti.cs`, `src/Uygulama/Program.cs`, `src/Uygulama/Menu.cs`
+- **Birim testleri:** `tests/Testler/LimitUyariKanaliTestleri.cs` (sıralı arka plan yazımı, boş geçmiş, iptal belirteci ve `ButceServisi` entegrasyonu)
 
 ## Yapay zekâ kullanımı
 
