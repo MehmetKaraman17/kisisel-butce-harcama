@@ -17,6 +17,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Cekirdek\Cekirdek.csproj" />
     <ProjectReference Include="..\..\src\Altyapi\Altyapi.csproj" />
+    <ProjectReference Include="..\..\src\Uygulama\Uygulama.csproj" />
   </ItemGroup>
 
 </Project>

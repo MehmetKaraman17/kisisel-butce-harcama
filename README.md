@@ -95,8 +95,8 @@ Kaç harcama gösterilsin (varsayılan 5): 3
 | ----- | ---------- |
 | `src/Cekirdek` | Alan kayıtları (`Kategori`, `Islem`, rapor ve olay kayıtları), iş kuralları (`ButceKurallari`), servisler (`KategoriServisi`, `ButceServisi`, `RaporServisi`), `IDepo<T>`, `Sonuc<T>`, `ButceAyarlari` ve uyarı kuyruğu/geçmişi arayüzleri (`ILimitUyariKuyrugu`, `ILimitUyariGecmisi`) |
 | `src/Altyapi` | `IDepo<T>` için JSON dosya deposu (`JsonDepo<T>`), `DepoAyarlari` ve `Channel<LimitUyariOlayi>` tabanlı arka plan uyarı kanalı/işleyicisi (`LimitUyariKanali`, `LimitUyariIsleyici`) |
-| `src/Uygulama` | Generic Host, bağımlılık enjeksiyonu kayıtları (`Program.cs`), arka plan hizmeti (`LimitUyariArkaPlanHizmeti`), konsol menüsü (`Menu.cs`), `appsettings.json` |
-| `tests/Testler` | Bellek içi sahte depo (`SahteDepo<T>`) ve `Channel<T>` arka plan işleyicisi için xUnit birim testleri |
+| `src/Uygulama` | Generic Host, bağımlılık enjeksiyonu kayıtları (`Program.cs`), arka plan hizmeti (`LimitUyariArkaPlanHizmeti`), özel öznitelikli konsol menüsü (`Menu.cs`, `MenuKomutuAttribute.cs`, `MenuKomutToplayici.cs`), `appsettings.json` |
+| `tests/Testler` | Bellek içi sahte depo (`SahteDepo<T>`), `Channel<T>` arka plan işleyicisi ve yansıma komut toplayıcısı için xUnit birim testleri |
 
 İş mantığı tamamen `Cekirdek` katmanında toplanmıştır. `KategoriServisi` gelir ve gider kategorilerini (`IDepo<Kategori>`) ve aylık limitlerini yönetir; `ButceServisi` işlemleri (`IDepo<Islem>`) kaydeder, yapılandırmadaki (`appsettings.json`) azami işlem tutarı ve uyarı eşiği kurallarını uygular ve aylık limit eşiğine ulaşıldığında ya da aşıldığında `LimitUyarisiTetiklendi` olayını yayımlar. `RaporServisi` ise LINQ ile kategori bazlı gruplama, tarih/tür/kategori filtreleme, en yüksek harcamalar ve aylık bakiye özetini üretir. `ButceKurallari` sınıfındaki `switch` ifadeleri ilişkisel ve özellik desenleriyle bütçe durumunu ve işlem etiketini sınıflandırır.
 
@@ -112,6 +112,14 @@ Bir gider eklendiğinde veya güncellendiğinde kategori aylık limiti uyarı e�
 - **`Channel<T>` ve arka plan dosya işleyici:** `src/Altyapi/LimitUyariKanali.cs`, `src/Altyapi/LimitUyariIsleyici.cs`
 - **Barındırılan arka plan hizmeti ve DI kaydı:** `src/Uygulama/LimitUyariArkaPlanHizmeti.cs`, `src/Uygulama/Program.cs`, `src/Uygulama/Menu.cs`
 - **Birim testleri:** `tests/Testler/LimitUyariKanaliTestleri.cs` (sıralı arka plan yazımı, boş geçmiş, iptal belirteci ve `ButceServisi` entegrasyonu)
+
+**13. hafta · Yansıma ve öznitelik (özel öznitelikle menü komutlarını toplama):**
+
+Konsol menüsündeki sabit `switch` bloğu ve elle listelenen menü satırları kaldırıldı. Her menü komutu özel `[MenuKomutu(anahtar, baslik, sira)]` özniteliğiyle işaretlenir; `MenuKomutToplayici`, yansımayla (`MethodInfo.GetCustomAttribute` ve `CreateDelegate`) işaretli metotları toplayıp sıraya dizer, çakışan anahtarları ve hatalı metot imzalarını başlangıçta yakalar.
+
+- **Öznitelik ve yansıma toplayıcı:** `src/Uygulama/MenuKomutuAttribute.cs`, `src/Uygulama/MenuKomutToplayici.cs`
+- **Kullanıldığı yer:** `src/Uygulama/Menu.cs` (tüm 10 menü komutu)
+- **Birim testleri:** `tests/Testler/MenuKomutToplayiciTestleri.cs` (sıralı toplama ve çağırma, çakışan anahtar, yanlış imza, geçersiz öznitelik ve gerçek `Menu` doğrulaması)
 
 ## Yapay zekâ kullanımı
 

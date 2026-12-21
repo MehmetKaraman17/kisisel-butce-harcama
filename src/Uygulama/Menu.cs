@@ -16,6 +16,8 @@ public sealed class Menu
     private readonly ILimitUyariGecmisi _uyariGecmisi;
     private readonly ButceAyarlari _ayarlar;
     private readonly ILogger<Menu> _gunluk;
+    private readonly IReadOnlyList<MenuKomutu> _komutlar;
+    private readonly Dictionary<string, MenuKomutu> _komutHaritasi;
 
     public Menu(
         KategoriServisi kategoriler,
@@ -38,6 +40,8 @@ public sealed class Menu
         _uyariGecmisi = uyariGecmisi;
         _ayarlar = ayarlar.Value;
         _gunluk = gunluk;
+        _komutlar = MenuKomutToplayici.Topla(this);
+        _komutHaritasi = _komutlar.ToDictionary(k => k.Anahtar, StringComparer.Ordinal);
     }
 
     public async Task CalistirAsync(CancellationToken iptal)
@@ -53,16 +57,11 @@ public sealed class Menu
             {
                 Console.WriteLine();
                 Console.WriteLine("=== KİŞİSEL BÜTÇE HESAPLAMA ===");
-                Console.WriteLine("1) Gelir ekle");
-                Console.WriteLine("2) Gider ekle");
-                Console.WriteLine("3) İşlemleri listele / filtrele");
-                Console.WriteLine("4) İşlem sil");
-                Console.WriteLine("5) Kategorileri yönet");
-                Console.WriteLine("6) Aylık bakiye özeti");
-                Console.WriteLine("7) Kategori bazlı harcama ve limit raporu");
-                Console.WriteLine("8) Ayın en yüksek harcamaları");
-                Console.WriteLine("9) İşlem güncelle");
-                Console.WriteLine("10) Limit uyarı geçmişini görüntüle");
+                foreach (var komut in _komutlar)
+                {
+                    Console.WriteLine($"{komut.Anahtar}) {komut.Baslik}");
+                }
+
                 Console.WriteLine("0) Çıkış");
                 Console.Write("Seçiminiz: ");
 
@@ -72,41 +71,13 @@ public sealed class Menu
                     break;
                 }
 
-                switch (secim.Trim())
+                if (_komutHaritasi.TryGetValue(secim.Trim(), out var secilen))
                 {
-                    case "1":
-                        await IslemEkleAsync(IslemTuru.Gelir, iptal);
-                        break;
-                    case "2":
-                        await IslemEkleAsync(IslemTuru.Gider, iptal);
-                        break;
-                    case "3":
-                        await IslemleriListeleAsync(iptal);
-                        break;
-                    case "4":
-                        await IslemSilAsync(iptal);
-                        break;
-                    case "5":
-                        await KategorileriYonetAsync(iptal);
-                        break;
-                    case "6":
-                        await AylikBakiyeOzetiYazdirAsync(iptal);
-                        break;
-                    case "7":
-                        await KategoriHarcamaRaporuYazdirAsync(iptal);
-                        break;
-                    case "8":
-                        await EnYuksekHarcamalariYazdirAsync(iptal);
-                        break;
-                    case "9":
-                        await IslemGuncelleAsync(iptal);
-                        break;
-                    case "10":
-                        await UyariGecmisiniYazdirAsync(iptal);
-                        break;
-                    default:
-                        Console.WriteLine("Geçersiz seçim.");
-                        break;
+                    await secilen.CalistirAsync(iptal);
+                }
+                else
+                {
+                    Console.WriteLine("Geçersiz seçim.");
                 }
             }
         }
@@ -125,6 +96,12 @@ public sealed class Menu
             $"harcaması {TutarBicimle(olay.ToplamHarcama)} / {TutarBicimle(olay.Limit)} " +
             $"(%{olay.KullanimYuzdesi.ToString("N1", TurkceKultur)})");
     }
+
+    [MenuKomutu("1", "Gelir ekle", 1)]
+    private Task GelirEkleAsync(CancellationToken iptal) => IslemEkleAsync(IslemTuru.Gelir, iptal);
+
+    [MenuKomutu("2", "Gider ekle", 2)]
+    private Task GiderEkleAsync(CancellationToken iptal) => IslemEkleAsync(IslemTuru.Gider, iptal);
 
     private async Task IslemEkleAsync(IslemTuru tur, CancellationToken iptal)
     {
@@ -196,6 +173,7 @@ public sealed class Menu
         });
     }
 
+    [MenuKomutu("3", "İşlemleri listele / filtrele", 3)]
     private async Task IslemleriListeleAsync(CancellationToken iptal)
     {
         Console.WriteLine("\nFiltre: 1) Tümü  2) Sadece Gelirler  3) Sadece Giderler");
@@ -230,6 +208,7 @@ public sealed class Menu
         }
     }
 
+    [MenuKomutu("4", "İşlem sil", 4)]
     private async Task IslemSilAsync(CancellationToken iptal)
     {
         Console.Write("Silinecek işlem ID: ");
@@ -248,6 +227,7 @@ public sealed class Menu
         });
     }
 
+    [MenuKomutu("9", "İşlem güncelle", 9)]
     private async Task IslemGuncelleAsync(CancellationToken iptal)
     {
         Console.Write("Güncellenecek işlem ID: ");
@@ -295,6 +275,7 @@ public sealed class Menu
         });
     }
 
+    [MenuKomutu("10", "Limit uyarı geçmişini görüntüle", 10)]
     private async Task UyariGecmisiniYazdirAsync(CancellationToken iptal)
     {
         var kayitlar = await _uyariGecmisi.OkuAsync(iptal);
@@ -311,6 +292,7 @@ public sealed class Menu
         }
     }
 
+    [MenuKomutu("5", "Kategorileri yönet", 5)]
     private async Task KategorileriYonetAsync(CancellationToken iptal)
     {
         Console.WriteLine("\n--- KATEGORİ YÖNETİMİ ---");
@@ -421,6 +403,7 @@ public sealed class Menu
         }
     }
 
+    [MenuKomutu("6", "Aylık bakiye özeti", 6)]
     private async Task AylikBakiyeOzetiYazdirAsync(CancellationToken iptal)
     {
         if (!DonemOku(out int yil, out int ay))
@@ -437,6 +420,7 @@ public sealed class Menu
         Console.WriteLine($"Ortalama Gider: {TutarBicimle(ozet.OrtalamaGider)}");
     }
 
+    [MenuKomutu("7", "Kategori bazlı harcama ve limit raporu", 7)]
     private async Task KategoriHarcamaRaporuYazdirAsync(CancellationToken iptal)
     {
         if (!DonemOku(out int yil, out int ay))
@@ -465,6 +449,7 @@ public sealed class Menu
         }
     }
 
+    [MenuKomutu("8", "Ayın en yüksek harcamaları", 8)]
     private async Task EnYuksekHarcamalariYazdirAsync(CancellationToken iptal)
     {
         if (!DonemOku(out int yil, out int ay))
