@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -136,7 +137,7 @@ public sealed class RaporServisi
             .ToList();
     }
 
-    // LINQ Rapor 4: Aylık genel bakiye özeti
+    // Rapor 4: Aylık genel bakiye özeti (14. hafta: ReadOnlySpan ile tek geçişli, ara bellek ayırmayan sürüm)
     public async Task<AylikBakiyeOzeti> AylikBakiyeOzetiAsync(
         int yil,
         int ay,
@@ -145,20 +146,66 @@ public sealed class RaporServisi
         AyDogrula(yil, ay);
 
         var islemler = await _islemDepo.OkuAsync(iptal);
-        var aylik = islemler
-            .Where(i => i.Tarih.Year == yil && i.Tarih.Month == ay)
-            .ToList();
+        return AylikBakiyeHesapla(islemler, yil, ay);
+    }
 
-        decimal toplamGelir = aylik
-            .Where(i => i.Tur == IslemTuru.Gelir)
-            .Sum(i => i.Tutar);
+    public static AylikBakiyeOzeti AylikBakiyeHesapla(IReadOnlyList<Islem> islemler, int yil, int ay)
+    {
+        ArgumentNullException.ThrowIfNull(islemler);
+        AyDogrula(yil, ay);
 
-        var giderler = aylik
-            .Where(i => i.Tur == IslemTuru.Gider)
-            .ToList();
+        decimal toplamGelir = 0m;
+        decimal toplamGider = 0m;
+        int islemSayisi = 0;
+        int giderSayisi = 0;
 
-        decimal toplamGider = giderler.Sum(i => i.Tutar);
-        decimal ortalamaGider = giderler.Count > 0 ? Math.Round(giderler.Average(i => i.Tutar), 2) : 0m;
+        if (islemler is List<Islem> liste)
+        {
+            ReadOnlySpan<Islem> span = CollectionsMarshal.AsSpan(liste);
+            for (int i = 0; i < span.Length; i++)
+            {
+                Islem islem = span[i];
+                if (islem.Tarih.Year != yil || islem.Tarih.Month != ay)
+                {
+                    continue;
+                }
+
+                islemSayisi++;
+                if (islem.Tur == IslemTuru.Gelir)
+                {
+                    toplamGelir += islem.Tutar;
+                }
+                else if (islem.Tur == IslemTuru.Gider)
+                {
+                    toplamGider += islem.Tutar;
+                    giderSayisi++;
+                }
+            }
+        }
+        else
+        {
+            for (int i = 0; i < islemler.Count; i++)
+            {
+                Islem islem = islemler[i];
+                if (islem.Tarih.Year != yil || islem.Tarih.Month != ay)
+                {
+                    continue;
+                }
+
+                islemSayisi++;
+                if (islem.Tur == IslemTuru.Gelir)
+                {
+                    toplamGelir += islem.Tutar;
+                }
+                else if (islem.Tur == IslemTuru.Gider)
+                {
+                    toplamGider += islem.Tutar;
+                    giderSayisi++;
+                }
+            }
+        }
+
+        decimal ortalamaGider = giderSayisi > 0 ? Math.Round(toplamGider / giderSayisi, 2) : 0m;
 
         return new AylikBakiyeOzeti(
             yil,
@@ -166,7 +213,7 @@ public sealed class RaporServisi
             toplamGelir,
             toplamGider,
             toplamGelir - toplamGider,
-            aylik.Count,
+            islemSayisi,
             ortalamaGider);
     }
 

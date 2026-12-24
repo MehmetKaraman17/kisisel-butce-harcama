@@ -96,7 +96,7 @@ Kaç harcama gösterilsin (varsayılan 5): 3
 | `src/Cekirdek` | Alan kayıtları (`Kategori`, `Islem`, rapor ve olay kayıtları), iş kuralları (`ButceKurallari`), servisler (`KategoriServisi`, `ButceServisi`, `RaporServisi`), `IDepo<T>`, `Sonuc<T>`, `ButceAyarlari` ve uyarı kuyruğu/geçmişi arayüzleri (`ILimitUyariKuyrugu`, `ILimitUyariGecmisi`) |
 | `src/Altyapi` | `IDepo<T>` için JSON dosya deposu (`JsonDepo<T>`), `DepoAyarlari` ve `Channel<LimitUyariOlayi>` tabanlı arka plan uyarı kanalı/işleyicisi (`LimitUyariKanali`, `LimitUyariIsleyici`) |
 | `src/Uygulama` | Generic Host, bağımlılık enjeksiyonu kayıtları (`Program.cs`), arka plan hizmeti (`LimitUyariArkaPlanHizmeti`), özel öznitelikli konsol menüsü (`Menu.cs`, `MenuKomutuAttribute.cs`, `MenuKomutToplayici.cs`), `appsettings.json` |
-| `tests/Testler` | Bellek içi sahte depo (`SahteDepo<T>`), `Channel<T>` arka plan işleyicisi ve yansıma komut toplayıcısı için xUnit birim testleri |
+| `tests/Testler` | Bellek içi sahte depo (`SahteDepo<T>`), `Channel<T>` arka plan işleyicisi, yansıma komut toplayıcısı ve rapor başarım/bellek ölçümü için xUnit birim testleri |
 
 İş mantığı tamamen `Cekirdek` katmanında toplanmıştır. `KategoriServisi` gelir ve gider kategorilerini (`IDepo<Kategori>`) ve aylık limitlerini yönetir; `ButceServisi` işlemleri (`IDepo<Islem>`) kaydeder, yapılandırmadaki (`appsettings.json`) azami işlem tutarı ve uyarı eşiği kurallarını uygular ve aylık limit eşiğine ulaşıldığında ya da aşıldığında `LimitUyarisiTetiklendi` olayını yayımlar. `RaporServisi` ise LINQ ile kategori bazlı gruplama, tarih/tür/kategori filtreleme, en yüksek harcamalar ve aylık bakiye özetini üretir. `ButceKurallari` sınıfındaki `switch` ifadeleri ilişkisel ve özellik desenleriyle bütçe durumunu ve işlem etiketini sınıflandırır.
 
@@ -120,6 +120,20 @@ Konsol menüsündeki sabit `switch` bloğu ve elle listelenen menü satırları 
 - **Öznitelik ve yansıma toplayıcı:** `src/Uygulama/MenuKomutuAttribute.cs`, `src/Uygulama/MenuKomutToplayici.cs`
 - **Kullanıldığı yer:** `src/Uygulama/Menu.cs` (tüm 10 menü komutu)
 - **Birim testleri:** `tests/Testler/MenuKomutToplayiciTestleri.cs` (sıralı toplama ve çağırma, çakışan anahtar, yanlış imza, geçersiz öznitelik ve gerçek `Menu` doğrulaması)
+
+**14. hafta · Başarım ve bellek (`AylikBakiyeOzeti` raporunun ölçülüp iyileştirilmesi):**
+
+`RaporServisi.AylikBakiyeOzetiAsync` metodunun ilk sürümü, seçilen aya ait işlemleri ve giderleri iki ayrı ara `List<Islem>` koleksiyonuna kopyalayıp aynı veri üzerinde toplam 5 geçiş yapıyordu. Bu hesaplama `CollectionsMarshal.AsSpan` (`ReadOnlySpan<Islem>`) kullanılarak tek geçişli ve ara bellek ayırmayan `RaporServisi.AylikBakiyeHesapla` metoduna dönüştürüldü (diğer üç rapor LINQ sorgusu olarak korundu).
+
+50.000 işlem üzerinde (`Release`, 20 tekrar ortalaması, `GC.GetAllocatedBytesForCurrentThread` + `Stopwatch`):
+
+| Sürüm | Ayrılan bellek | Ortalama süre |
+| ----- | -------------- | ------------- |
+| Önce (çok geçişli LINQ + 2 ara liste) | 360.594 bayt | 1,812 ms |
+| Sonra (`ReadOnlySpan<Islem>` tek geçiş) | 98 bayt | 0,238 ms |
+
+- **İyileştirilen rapor:** `src/Cekirdek/RaporServisi.cs` (`AylikBakiyeOzetiAsync`, `AylikBakiyeHesapla`)
+- **Doğruluk ve bellek ölçüm testleri:** `tests/Testler/RaporBasarimTestleri.cs` (eski LINQ sürümüyle sonuç eşitliği, ayrılan bayt karşılaştırması, boş liste ve koruma cümleleri)
 
 ## Yapay zekâ kullanımı
 
