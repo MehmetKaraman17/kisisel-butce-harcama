@@ -217,6 +217,40 @@ public sealed class RaporServisi
             ortalamaGider);
     }
 
+    // Seçilen ayın toplam giderini bir önceki ayla (Ocak için önceki yılın Aralık ayıyla) karşılaştırır.
+    public async Task<AylikKarsilastirma> AylikKarsilastirmaAsync(
+        int yil,
+        int ay,
+        CancellationToken iptal = default)
+    {
+        AyDogrula(yil, ay);
+
+        var oncekiDonem = new DateOnly(yil, ay, 1).AddMonths(-1);
+        if (oncekiDonem.Year < 2000)
+        {
+            throw new ArgumentOutOfRangeException(nameof(yil), "Karşılaştırma için önceki dönem 2000 yılından küçük olamaz.");
+        }
+
+        var islemler = await _islemDepo.OkuAsync(iptal);
+        var buAy = AylikBakiyeHesapla(islemler, yil, ay);
+        var oncekiAy = AylikBakiyeHesapla(islemler, oncekiDonem.Year, oncekiDonem.Month);
+
+        decimal fark = buAy.ToplamGider - oncekiAy.ToplamGider;
+        decimal? degisimYuzdesi = oncekiAy.ToplamGider > 0m
+            ? Math.Round((fark / oncekiAy.ToplamGider) * 100m, 1)
+            : null;
+
+        return new AylikKarsilastirma(
+            yil,
+            ay,
+            oncekiDonem.Year,
+            oncekiDonem.Month,
+            buAy.ToplamGider,
+            oncekiAy.ToplamGider,
+            fark,
+            degisimYuzdesi);
+    }
+
     private static void AyDogrula(int yil, int ay)
     {
         if (yil is < 2000 or > 2100)

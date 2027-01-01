@@ -487,6 +487,26 @@ public sealed class Menu
         }
     }
 
+    [MenuKomutu("11", "Önceki ayla harcama karşılaştırması", 11)]
+    private async Task AylikKarsilastirmaYazdirAsync(CancellationToken iptal)
+    {
+        if (!DonemOku(out int yil, out int ay))
+        {
+            return;
+        }
+
+        var k = await _raporlar.AylikKarsilastirmaAsync(yil, ay, iptal);
+        Console.WriteLine($"\n--- HARCAMA KARŞILAŞTIRMASI ({k.OncekiAy:00}/{k.OncekiYil} -> {k.Ay:00}/{k.Yil}) ---");
+        Console.WriteLine($"Önceki Ay Gideri: {TutarBicimle(k.OncekiAyGider)}");
+        Console.WriteLine($"Bu Ay Gideri    : {TutarBicimle(k.BuAyGider)}");
+
+        string isaret = k.Fark > 0m ? "+" : string.Empty;
+        string yuzdeMetni = k.DegisimYuzdesi.HasValue
+            ? $" ({isaret}%{k.DegisimYuzdesi.Value.ToString("N1", TurkceKultur)})"
+            : " (önceki ay gider yok)";
+        Console.WriteLine($"Fark            : {isaret}{TutarBicimle(k.Fark)}{yuzdeMetni}");
+    }
+
     private static bool DonemOku(out int yil, out int ay)
     {
         var simdi = DateTime.Now;

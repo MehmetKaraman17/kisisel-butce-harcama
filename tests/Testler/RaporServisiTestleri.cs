@@ -157,4 +157,59 @@ public sealed class RaporServisiTestleri
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
             servis.AylikBakiyeOzetiAsync(2026, gecersizAy));
     }
+
+    [Fact]
+    public async Task Aylik_karsilastirma_fark_ve_degisim_yuzdesini_dogru_hesaplar()
+    {
+        Islem[] islemler =
+        [
+            new(1, 2, IslemTuru.Gider, 2_000m, new DateTime(2026, 11, 10), "Kasım market"),
+            new(2, 2, IslemTuru.Gider, 2_500m, new DateTime(2026, 12, 12), "Aralık market"),
+            new(3, 1, IslemTuru.Gelir, 30_000m, new DateTime(2026, 12, 1), "Maaş"),
+        ];
+        var servis = ServisKur(islemler);
+
+        var sonuc = await servis.AylikKarsilastirmaAsync(2026, 12);
+
+        Assert.Equal(2026, sonuc.OncekiYil);
+        Assert.Equal(11, sonuc.OncekiAy);
+        Assert.Equal(2_000m, sonuc.OncekiAyGider);
+        Assert.Equal(2_500m, sonuc.BuAyGider);
+        Assert.Equal(500m, sonuc.Fark);
+        Assert.Equal(25.0m, sonuc.DegisimYuzdesi);
+    }
+
+    [Fact]
+    public async Task Ocak_ayi_karsilastirmasi_onceki_yilin_aralik_ayiyla_yapilir()
+    {
+        Islem[] islemler =
+        [
+            new(1, 2, IslemTuru.Gider, 4_000m, new DateTime(2026, 12, 20), "Aralık"),
+            new(2, 2, IslemTuru.Gider, 3_000m, new DateTime(2027, 1, 1), "Ocak"),
+        ];
+        var servis = ServisKur(islemler);
+
+        var sonuc = await servis.AylikKarsilastirmaAsync(2027, 1);
+
+        Assert.Equal(2026, sonuc.OncekiYil);
+        Assert.Equal(12, sonuc.OncekiAy);
+        Assert.Equal(-1_000m, sonuc.Fark);
+        Assert.Equal(-25.0m, sonuc.DegisimYuzdesi);
+    }
+
+    [Fact]
+    public async Task Onceki_ayda_gider_yoksa_degisim_yuzdesi_null_doner()
+    {
+        Islem[] islemler =
+        [
+            new(1, 2, IslemTuru.Gider, 1_500m, new DateTime(2027, 1, 1), "Ocak market"),
+        ];
+        var servis = ServisKur(islemler);
+
+        var sonuc = await servis.AylikKarsilastirmaAsync(2027, 1);
+
+        Assert.Equal(0m, sonuc.OncekiAyGider);
+        Assert.Equal(1_500m, sonuc.BuAyGider);
+        Assert.Null(sonuc.DegisimYuzdesi);
+    }
 }

@@ -16,3 +16,13 @@ public sealed record AylikBakiyeOzeti(
     decimal NetBakiye,
     int IslemSayisi,
     decimal OrtalamaGider);
+
+public sealed record AylikKarsilastirma(
+    int Yil,
+    int Ay,
+    int OncekiYil,
+    int OncekiAy,
+    decimal BuAyGider,
+    decimal OncekiAyGider,
+    decimal Fark,
+    decimal? DegisimYuzdesi);

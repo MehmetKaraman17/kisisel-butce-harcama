@@ -34,6 +34,9 @@ dotnet test
 6) Aylık bakiye özeti
 7) Kategori bazlı harcama ve limit raporu
 8) Ayın en yüksek harcamaları
+9) İşlem güncelle
+10) Limit uyarı geçmişini görüntüle
+11) Önceki ayla harcama karşılaştırması
 0) Çıkış
 Seçiminiz: 1
 
@@ -118,7 +121,7 @@ Bir gider eklendiğinde veya güncellendiğinde kategori aylık limiti uyarı e�
 Konsol menüsündeki sabit `switch` bloğu ve elle listelenen menü satırları kaldırıldı. Her menü komutu özel `[MenuKomutu(anahtar, baslik, sira)]` özniteliğiyle işaretlenir; `MenuKomutToplayici`, yansımayla (`MethodInfo.GetCustomAttribute` ve `CreateDelegate`) işaretli metotları toplayıp sıraya dizer, çakışan anahtarları ve hatalı metot imzalarını başlangıçta yakalar.
 
 - **Öznitelik ve yansıma toplayıcı:** `src/Uygulama/MenuKomutuAttribute.cs`, `src/Uygulama/MenuKomutToplayici.cs`
-- **Kullanıldığı yer:** `src/Uygulama/Menu.cs` (tüm 10 menü komutu)
+- **Kullanıldığı yer:** `src/Uygulama/Menu.cs` (tüm 11 menü komutu)
 - **Birim testleri:** `tests/Testler/MenuKomutToplayiciTestleri.cs` (sıralı toplama ve çağırma, çakışan anahtar, yanlış imza, geçersiz öznitelik ve gerçek `Menu` doğrulaması)
 
 **14. hafta · Başarım ve bellek (`AylikBakiyeOzeti` raporunun ölçülüp iyileştirilmesi):**

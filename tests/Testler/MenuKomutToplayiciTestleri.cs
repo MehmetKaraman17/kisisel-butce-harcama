@@ -62,9 +62,9 @@ public sealed class MenuKomutToplayiciTestleri
 
         var komutlar = MenuKomutToplayici.Topla(menu);
 
-        Assert.Equal(10, komutlar.Count);
+        Assert.Equal(11, komutlar.Count);
         Assert.Equal(
-            ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
+            ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"],
             komutlar.Select(k => k.Anahtar).ToArray());
     }
 
